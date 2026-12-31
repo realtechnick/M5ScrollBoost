@@ -134,3 +134,23 @@ separately and can also be used without M5ScrollBoost.
 
 Raw traces, machine logs, local build products, and recoverable checkpoints
 are excluded from the public source repository.
+
+
+---
+
+## Gaming fork (realtechnick)
+
+This fork adds a **Continuous (gaming)** mode, and fresh installs start in it:
+
+- Boosts whenever the app is open — no scroll-wheel trigger.
+- No qualifying-display requirement: works on the built-in panel and on
+  1080p60 external displays. (The original external 5K / 100+ Hz gate still
+  applies to the On scroll mode.)
+- The good manners are unchanged: it still pauses on battery, on
+  serious/critical thermal pressure, and while displays sleep.
+
+Built to test whether a gentle Metal keep-warm workload smooths frame pacing
+in a GBA recomp on an M5 MacBook Pro's internal display. Start with the
+**Gentle** strength. Quit the app before benchmarks — it is real GPU work.
+All changes are marked `PATCH (gaming fork)` in `Sources/M5ScrollBoost.swift`.
+Upstream: https://github.com/fwedbo/M5ScrollBoost (MIT).
