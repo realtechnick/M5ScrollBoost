@@ -7,6 +7,12 @@ import SwiftUI
 enum BoostMode: String, CaseIterable, Identifiable {
     case off
     case onScroll = "on_scroll"
+    // PATCH (gaming fork): a Continuous mode that boosts whenever
+    // the app is open and the power/thermal gates pass — no scroll
+    // events and no qualifying-display requirement. For keeping the
+    // GPU warm during gameplay on any display, including the
+    // built-in panel. Fresh installs of this fork start here.
+    case continuous = "continuous"
 
     var id: String { rawValue }
 
@@ -14,13 +20,14 @@ enum BoostMode: String, CaseIterable, Identifiable {
         switch self {
         case .off: return "Off"
         case .onScroll: return "On scroll"
+        case .continuous: return "Continuous (gaming)"
         }
     }
 
     static func restored(from value: String?) -> BoostMode {
         if let value, let mode = Self(rawValue: value) { return mode }
-        // Retired modes, including Continuous, migrate to On scroll.
-        return allCases.first(where: { $0.label == value }) ?? .onScroll
+        // PATCH (gaming fork): fresh installs default to Continuous.
+        return allCases.first(where: { $0.label == value }) ?? .continuous
     }
 }
 
@@ -347,7 +354,7 @@ private final class MetalBoostEngine {
 }
 
 final class BoostController: ObservableObject {
-    static let appVersion = "v1.0"
+    static let appVersion = "v1.0-gaming"
     @Published var mode: BoostMode {
         didSet {
             UserDefaults.standard.set(mode.rawValue, forKey: "boostMode")
@@ -523,6 +530,10 @@ final class BoostController: ObservableObject {
             } else if !isBoosting {
                 statusText = "Ready — waiting for scrolling"
             }
+        case .continuous:
+            // PATCH (gaming fork): boost for as long as the app is
+            // open and canBoost's power/thermal/awake gates pass.
+            startBoost(status: "Boosting continuously (gaming)")
         }
     }
 
@@ -553,9 +564,14 @@ final class BoostController: ObservableObject {
             return false
         }
 
-        guard displays.contains(where: \.isTarget) else {
-            stopBoost(status: "No external 5K high-refresh display detected")
-            return false
+        // PATCH (gaming fork): the external 5K/100+ Hz display
+        // requirement applies to the scroll modes only. Continuous
+        // mode boosts on any display setup, including built-in only.
+        if mode != .continuous {
+            guard displays.contains(where: \.isTarget) else {
+                stopBoost(status: "No external 5K high-refresh display detected")
+                return false
+            }
         }
 
         return true
@@ -616,6 +632,9 @@ final class BoostController: ObservableObject {
     private func updateDisplayText(from displays: [DisplayInfo]) {
         if let target = displays.first(where: \.isTarget) {
             displayText = target.summary
+        } else if mode == .continuous, let first = displays.first {
+            // PATCH (gaming fork): no qualifying display is fine here.
+            displayText = "\(first.summary) (display gate off)"
         } else {
             displayText = "No external 5K 100+ Hz display detected"
         }
